@@ -117,7 +117,22 @@ print('Word-Race dist ready. Original variable scoring restored; player wardrobe
 # Crossword mode routes only selected/new crossword rooms; legacy room logic remains unchanged.
 game=DIST/'game.js'
 s=game.read_text(encoding='utf-8')
-s=s.replace('switchProfile(nick).then(createRoomNow);', 'if(document.getElementById("wrGameType").value==="crossword"){if(currentRoomCode){alert("기존 방에서 먼저 나가주세요.");return;}window.WRCrossLobby.open(null,nick,false,true);return;}\n            switchProfile(nick).then(createRoomNow);',1)
+assert s.count('switchProfile(nick).then(createRoomNow);') == 1, "Crossword create route missing"
+assert s.count('switchProfile(nick).then(() => joinRoomNow(asSpectator));') == 1, "Crossword join route missing"
+s=s.replace('switchProfile(nick).then(createRoomNow);', 'if(document.getElementById("wrGameType")?.value==="crossword"){if(currentRoomCode){alert("기존 방에서 먼저 나가주세요.");return;}window.WRCrossLobby.open(null,nick,false,true);return;}\n            switchProfile(nick).then(createRoomNow);',1)
 s=s.replace('switchProfile(nick).then(() => joinRoomNow(asSpectator));', 'if(!db){alert("서버 연결을 확인해주세요.");return;} if(currentRoomCode){alert("기존 방에서 먼저 나가주세요.");return;} db.ref(`rooms/${roomCode}`).once("value").then(s=>{if(s.val()?.gameType==="crossword")window.WRCrossLobby.open(roomCode,nick,asSpectator,false);else switchProfile(nick).then(()=>joinRoomNow(asSpectator));}).catch(e=>alert(e.message));',1)
 game.write_text(s,encoding='utf-8')
 h=DIST/'index.html';s=h.read_text(encoding='utf-8');s=s.replace('<button onclick="createRoom()"', '<label class="col-span-2 text-xs font-bold">게임 선택 <select id="wrGameType" class="w-full border rounded-lg p-2"><option value="race">Word-Race · 기존 대결</option><option value="crossword">청백 낱말전 · 자모형 팀전</option></select></label><button onclick="createRoom()"',1);s=s.replace('<script src="addons/bootstrap.js">','<script src="addons/cross-lobby.js"></script><script src="addons/bootstrap.js">',1);h.write_text(s,encoding='utf-8')
+
+# Version the complete routing chain to avoid mixing cached legacy JS with new HTML.
+import hashlib
+version=hashlib.sha256(b''.join((DIST/f).read_bytes() for f in ['game.js','addons/cross-lobby.js','addons/cross-room.js','addons/cross-engine.js','addons/bootstrap.js','addons/cross.css'])).hexdigest()[:12]
+b=DIST/'addons/bootstrap.js'; t=b.read_text(encoding='utf-8'); assert "s.src='game.js'" in t; b.write_text(t.replace("s.src='game.js'",f"s.src='game.js?v={version}'"),encoding='utf-8')
+for page in ['index.html','crossword.html']:
+    p=DIST/page;t=p.read_text(encoding='utf-8')
+    for f in ['addons/bootstrap.js','addons/cross-lobby.js','addons/cross-room.js','addons/cross-engine.js','addons/cross.css']:
+        t=t.replace(f+'"',f+'?v='+version+'"')
+    p.write_text(t,encoding='utf-8')
+assert 'wrGameType' in (DIST/'index.html').read_text(encoding='utf-8')
+assert 'WRCrossLobby.open(null,nick,false,true)' in (DIST/'game.js').read_text(encoding='utf-8')
+assert 'WRCrossLobby.open(roomCode,nick,asSpectator,false)' in (DIST/'game.js').read_text(encoding='utf-8')
