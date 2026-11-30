@@ -15,7 +15,7 @@ for rel in ['assets/nonemo','addons']:
     # Fantasy transformations are retired; do not publish legacy fantasy assets.
     ignore = shutil.ignore_patterns('fantasy','fantasy_parts') if rel=='assets/nonemo' else None
     shutil.copytree(ROOT/rel,DIST/rel,dirs_exist_ok=True,ignore=ignore)
-for file in ['solo.html','solo.js','firebase-config.js']:
+for file in ['solo.html','solo.js','firebase-config.js','crossword.html']:
     shutil.copy2(ROOT/file,DIST/file)
 source=(DIST/'game.js').read_text(encoding='utf-8')
 anchors=['function calcRoundScores(data)', 'function nextRound()', 'function startRound(data, nextMasterUid, commitScores, extra)', 'function updateScoreboard(data)', 'function avatarHtml(av, size, bounce)', 'function openShop()', 'function awardCoinsOnce(key, amount)']
@@ -113,3 +113,11 @@ assert 'addons/pet-upgrade.js' in html, 'pet-upgrade.js not loaded by index'
 assert 'window.WR_PET_CATALOG' in source, 'pet catalog not built'
 assert 'WordRacePets' in (DIST/'addons/word-race.js').read_text(encoding='utf-8'), 'pet race integration missing'
 print('Word-Race dist ready. Original variable scoring restored; player wardrobes attached to result/rank/chat/spectator UI.')
+
+# Crossword mode routes only selected/new crossword rooms; legacy room logic remains unchanged.
+game=DIST/'game.js'
+s=game.read_text(encoding='utf-8')
+s=s.replace('switchProfile(nick).then(createRoomNow);', 'if(document.getElementById("wrGameType").value==="crossword"){if(currentRoomCode){alert("기존 방에서 먼저 나가주세요.");return;}window.WRCrossLobby.open(null,nick,false,true);return;}\n            switchProfile(nick).then(createRoomNow);',1)
+s=s.replace('switchProfile(nick).then(() => joinRoomNow(asSpectator));', 'if(!db){alert("서버 연결을 확인해주세요.");return;} if(currentRoomCode){alert("기존 방에서 먼저 나가주세요.");return;} db.ref(`rooms/${roomCode}`).once("value").then(s=>{if(s.val()?.gameType==="crossword")window.WRCrossLobby.open(roomCode,nick,asSpectator,false);else switchProfile(nick).then(()=>joinRoomNow(asSpectator));}).catch(e=>alert(e.message));',1)
+game.write_text(s,encoding='utf-8')
+h=DIST/'index.html';s=h.read_text(encoding='utf-8');s=s.replace('<button onclick="createRoom()"', '<label class="col-span-2 text-xs font-bold">게임 선택 <select id="wrGameType" class="w-full border rounded-lg p-2"><option value="race">Word-Race · 기존 대결</option><option value="crossword">청백 낱말전 · 자모형 팀전</option></select></label><button onclick="createRoom()"',1);s=s.replace('<script src="addons/bootstrap.js">','<script src="addons/cross-lobby.js"></script><script src="addons/bootstrap.js">',1);h.write_text(s,encoding='utf-8')

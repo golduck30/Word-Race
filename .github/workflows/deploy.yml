@@ -41,6 +41,9 @@ jobs:
           node --check dist/addons/restore-controls.js
           node --check dist/addons/casino-original.js
           node --check dist/solo.js
+          node --check dist/addons/cross-room.js
+          node --check dist/addons/cross-lobby.js
+          node tests/cross-engine.test.js
           node tests/spark-economy.test.js
           node tests/pet-upgrade.test.js
           node tests/nickname-save.test.js

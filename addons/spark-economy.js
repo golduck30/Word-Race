@@ -24,8 +24,15 @@
    // Each nickname owns an independent wallet. A UID is only an access alias.
    // NEVER clone or merge a previous nickname's wallet when changing nicknames.
    // A newly named wallet starts from default balance and empty inventory.
+   const legacy=!state.uidAliases[uid]&&uid!==key?state.users[uid]:null;
    state.uidAliases[uid]=key;
    const u=ensure(state,uid,catalog);
+   // Only migrate an unbound legacy UID, never another nickname wallet.
+   if(legacy){
+     if(legacy.petOwned){u.petOwned??={};for(const kind of Object.keys(legacy.petOwned))u.petOwned[kind]={...legacy.petOwned[kind],...u.petOwned[kind]};}
+     if(legacy.petLook)u.petLook={...legacy.petLook,...u.petLook};
+     delete state.users[uid];
+   }
    u.nickname=String(nick).trim();
    return copy(u);
  }

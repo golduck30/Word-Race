@@ -1,0 +1,1 @@
+window.WRCrossLobby={open(code,nick,spectator,create){sessionStorage.setItem('wrCrossEntry',JSON.stringify({code,nick,spectator,create}));localStorage.setItem('wordrace_nick',nick);location.href='crossword.html';}};
